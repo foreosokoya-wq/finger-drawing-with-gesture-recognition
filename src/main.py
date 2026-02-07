@@ -1,5 +1,6 @@
 import cv2
 import mediapipe as mp
+import numpy as np
 
 """
 mouse_x = 0
@@ -13,14 +14,24 @@ cv2.namedWindow("WEBCAM")
 cv2.setMouseCallback("WEBCAM", on_mouse_event)       
 #speed = 5 
 """
-frame_height = 640
-frame_width = 480
+
+
+frame_width = 640
+frame_height = 480
 hand_detector = mp.solutions.hands.Hands(static_image_mode=False, max_num_hands=2, min_detection_confidence=0.7, min_tracking_confidence = 0.7)
+canvas = np.zeros((frame_height, frame_width, 3), dtype=np.uint8)
+previous_point = None
+mode = "IDLE"
 
 webcam = cv2.VideoCapture(0)
 while True:
     ret, frame = webcam.read()
+    for f in frame:
+        frame_h = frame.shape[0]
+        frame_w = frame.shape[1]
+    #print(frame_h, frame_w)
     frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+
     result = hand_detector.process(frame_rgb)
     if result.multi_hand_landmarks is not None:
         for hand in result.multi_hand_landmarks:
@@ -34,11 +45,64 @@ while True:
                 cv2.circle(frame, (int(x_pixel), int(y_pixel)), 5, (0, 255, 0), -1)
              """
             mp.solutions.drawing_utils.draw_landmarks(frame, hand, mp.solutions.hands.HAND_CONNECTIONS)   
-            index_tip = hand.landmark[mp.solutions.hands.HandLandmark.INDEX_FINGER_TIP]
-            x = int(index_tip.x * frame_width)
-            y = int(index_tip.y * frame_height)
+            index_tip = hand.landmark[mp.solutions.hands.HandLandmark.INDEX_FINGER_TIP] #hand.landmark[8]
+            middle_tip = hand.landmark[mp.solutions.hands.HandLandmark.MIDDLE_FINGER_TIP] #hand.landmark[12]
+            ring_tip = hand.landmark[mp.solutions.hands.HandLandmark.RING_FINGER_TIP] #hand.landmark[16]
+            pinky_tip = hand.landmark[mp.solutions.hands.HandLandmark.PINKY_TIP] #hand.landmark[20]
+
+            index_tip_x = int(index_tip.x * frame_width)
+            index_tip_y = int(index_tip.y * frame_height)
+            middle_tip_x = int(middle_tip.x * frame_width)
+            middle_tip_y = int(middle_tip.y * frame_height)
+            ring_tip_y = int(ring_tip.y * frame_height)
+            pinky_tip_y = int(pinky_tip.y * frame_height)
+
+            index_base = hand.landmark[5]
+            middle_base = hand.landmark[9]
+            ring_base = hand.landmark[13]
+            pinky_base = hand.landmark[17]
+
+            #index_base_x = int(index_base.x * frame_width)
+            index_base_y = int(index_base.y * frame_height)
+            middle_base_y = int(middle_base.y * frame_height)
+            ring_base_y = int(ring_base.y * frame_height)
+            pinky_base_y = int(pinky_base.y * frame_height)
             
-            cv2.circle(frame, (x, y), 10, (255, 0, 0), -1)
+
+            index_up = index_tip_y < index_base_y
+            middle_up = middle_tip_y < middle_base_y
+            ring_up = ring_tip_y < ring_base_y
+            pinky_up = pinky_tip_y < pinky_base_y
+            #Defining drawing and erasing gestures
+            if index_up == True and middle_up == False and ring_up == False and pinky_up == False:
+                mode = "DRAW"
+            elif index_up == True and middle_up == True and ring_up == False and pinky_up == False:
+                mode = "ERASE"
+            else:
+                mode = "IDLE"
+
+            if mode == "DRAW":
+                current_point = index_tip_x, index_tip_y
+                if previous_point is not None:
+                    cv2.line(canvas, previous_point, current_point,(0, 0, 255), 5)
+                previous_point = current_point
+
+            else:
+                previous_point = None
+
+            if mode == "ERASE":
+                """
+                current_point = index_tip_x, index_tip_y
+                if previous_point is not None:
+                    cv2.line(canvas, previous_point, current_point, (0,0,0), 20)
+                previous_point = current_point
+            else:
+                previous_point = None    
+                """
+                canvas = np.zeros((frame_height, frame_width, 3), dtype=np.uint8)
+                previous_point = None
+
+            #cv2.circle(frame, (x, y), 10, (255, 0, 0), -1)
     
     """
     ctr_y1 = frame.shape[0]
@@ -59,7 +123,8 @@ while True:
     #cv2.putText(frame, text, (20, 20), cv2.FONT_HERSHEY_COMPLEX, 0.5, (0, 255, 255), 1)
     if ret == False:
         continue
-    cv2.imshow("WEBCAM", frame)
+    final_image = cv2.add(frame, canvas) #frame + canvas
+    cv2.imshow("WEBCAM", final_image)
     
     if cv2.waitKey(40) & 0xFF == ord('q'):
         break
