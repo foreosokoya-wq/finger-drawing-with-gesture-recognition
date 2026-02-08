@@ -20,6 +20,9 @@ frame_width = 640
 frame_height = 480
 hand_detector = mp.solutions.hands.Hands(static_image_mode=False, max_num_hands=2, min_detection_confidence=0.7, min_tracking_confidence = 0.7)
 canvas = np.zeros((frame_height, frame_width, 3), dtype=np.uint8)
+smooth_x = None
+smooth_y = None
+alpha = 0.6
 previous_point = None
 mode = "IDLE"
 
@@ -30,8 +33,9 @@ while True:
         frame_h = frame.shape[0]
         frame_w = frame.shape[1]
     #print(frame_h, frame_w)
+    frame = cv2.flip(frame, 1)
     frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-
+    
     result = hand_detector.process(frame_rgb)
     if result.multi_hand_landmarks is not None:
         for hand in result.multi_hand_landmarks:
@@ -73,34 +77,48 @@ while True:
             middle_up = middle_tip_y < middle_base_y
             ring_up = ring_tip_y < ring_base_y
             pinky_up = pinky_tip_y < pinky_base_y
+
+        
+            if smooth_x is None:
+                smooth_x = index_tip_x
+                smooth_y = index_tip_y
+                
+                
+            else:
+                smooth_x = int(smooth_x + alpha * (index_tip_x - smooth_x)) 
+                smooth_y = int(smooth_y + alpha * (index_tip_y - smooth_y)) 
+            current_point = smooth_x, smooth_y
+            
             #Defining drawing and erasing gestures
             if index_up == True and middle_up == False and ring_up == False and pinky_up == False:
                 mode = "DRAW"
             elif index_up == True and middle_up == True and ring_up == False and pinky_up == False:
                 mode = "ERASE"
+
             else:
                 mode = "IDLE"
 
             if mode == "DRAW":
-                current_point = index_tip_x, index_tip_y
+                
                 if previous_point is not None:
+                    cv2.putText(frame, str(current_point), (20, 20), 3, 1, (0,0, 255), 1)
                     cv2.line(canvas, previous_point, current_point,(0, 0, 255), 5)
                 previous_point = current_point
 
             else:
                 previous_point = None
 
+            if mode == "COLOR":
+                cv2.lin
             if mode == "ERASE":
-                """
-                current_point = index_tip_x, index_tip_y
-                if previous_point is not None:
-                    cv2.line(canvas, previous_point, current_point, (0,0,0), 20)
-                previous_point = current_point
-            else:
-                previous_point = None    
-                """
-                canvas = np.zeros((frame_height, frame_width, 3), dtype=np.uint8)
+                cv2.putText(frame, str(current_point), (20, 20), 3, 1, (255, 255, 0), 1)
+                cv2.circle(canvas, current_point, 20, (0, 0, 0), -1)
                 previous_point = None
+            if mode == "COLOR B":
+                cv2.line(canvas, )
+            if mode == "IDLE":
+                previous_point = None
+            
 
             #cv2.circle(frame, (x, y), 10, (255, 0, 0), -1)
     
