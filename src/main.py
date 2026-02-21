@@ -18,13 +18,21 @@ cv2.setMouseCallback("WEBCAM", on_mouse_event)
 
 frame_width = 640
 frame_height = 480
-hand_detector = mp.solutions.hands.Hands(static_image_mode=False, max_num_hands=2, min_detection_confidence=0.7, min_tracking_confidence = 0.7)
+draw_cooldown = 0
+DRAW_COOLDOWN_FRAMES = 3
+lastdetected_mode = "IDLE"
+confirmed_mode = "IDLE"
+mode_counter = 0
+MODE_ACTIVATION_FRAMES = 4
+draw_counter = 0
+DRAW_ACTIVATION_FRAMES = 5
+hand_detector = mp.solutions.hands.Hands(static_image_mode=False, max_num_hands=1, min_detection_confidence=0.7, min_tracking_confidence = 0.7)
 canvas = np.zeros((frame_height, frame_width, 3), dtype=np.uint8)
 smooth_x = None
 smooth_y = None
-alpha = 0.6
+alpha = 0.5
 previous_point = None
-mode = "IDLE"
+
 
 webcam = cv2.VideoCapture(0)
 while True:
@@ -91,15 +99,31 @@ while True:
             
             #Defining drawing and erasing gestures
             if index_up == True and middle_up == False and ring_up == False and pinky_up == False:
-                mode = "DRAW"
+                draw_counter += 1
+                if draw_counter > DRAW_ACTIVATION_FRAMES:
+                    mode = "DRAW"
+                else:
+                    mode = "IDLE"
+            
             elif index_up == True and middle_up == True and ring_up == False and pinky_up == False:
                 mode = "ERASE"
 
             else:
                 mode = "IDLE"
 
-            if mode == "DRAW":
-                
+            if mode == lastdetected_mode:
+                mode_counter += 1
+            else: mode_counter = 0
+
+            if mode_counter > MODE_ACTIVATION_FRAMES:
+                confirmed_mode = lastdetected_mode
+            lastdetected_mode = mode
+
+            if confirmed_mode != "DRAW":
+                previous_point = None
+                draw_cooldown = DRAW_COOLDOWN_FRAMES
+
+            if confirmed_mode == "DRAW" and draw_cooldown == 0:
                 if previous_point is not None:
                     cv2.putText(frame, str(current_point), (20, 20), 3, 1, (0,0, 255), 1)
                     cv2.line(canvas, previous_point, current_point,(0, 0, 255), 5)
@@ -108,18 +132,18 @@ while True:
             else:
                 previous_point = None
 
-            if mode == "COLOR":
-                cv2.lin
-            if mode == "ERASE":
+            #if confirmed_mode == "COLOR":
+                #cv2.lin
+            if confirmed_mode == "ERASE":
                 cv2.putText(frame, str(current_point), (20, 20), 3, 1, (255, 255, 0), 1)
-                cv2.circle(canvas, current_point, 20, (0, 0, 0), -1)
+                cv2.circle(canvas, current_point, 30, (0, 0, 0), -1)
                 previous_point = None
-            if mode == "COLOR B":
-                cv2.line(canvas, )
-            if mode == "IDLE":
+ 
+            if confirmed_mode == "IDLE":
                 previous_point = None
             
-
+            if draw_cooldown > 0:
+                draw_cooldown -= 1
             #cv2.circle(frame, (x, y), 10, (255, 0, 0), -1)
     
     """
