@@ -63,11 +63,15 @@ Gestures:
  Index finger up → Draw
 
  Index and Middle finger up → Erase
+ 
+ Index, Middle and Ring finger → Change Colour
+
+ Middle, Ring and Pinky finger → Erase All 
 
 
 🔮 Future Improvements
 
-Add color selection gestures
+Add color selection gestures✔
 
 Support multiple hands
 
